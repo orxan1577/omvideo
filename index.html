@@ -10,12 +10,14 @@
 body{margin:0;background:#0b1020;color:white;font-family:Arial,sans-serif}
 header{padding:22px;display:flex;justify-content:space-between;align-items:center}
 .logo{font-size:27px;font-weight:bold;color:#a78bfa}
-main{max-width:700px;margin:55px auto;padding:20px;text-align:center}
-h1{font-size:36px}
+main{max-width:700px;margin:35px auto;padding:20px;text-align:center}
+h1{font-size:32px}
 p{color:#aab3c5}
-textarea,select{width:100%;padding:16px;margin:12px 0;background:#182137;color:white;border:1px solid #39445e;border-radius:12px;font-size:16px}
-button{background:#7c3aed;color:white;border:0;border-radius:12px;padding:16px;width:100%;font-size:17px;font-weight:bold}
-button:active{opacity:.8}
+textarea,select{width:100%;padding:15px;margin:10px 0;background:#182137;color:white;border:1px solid #39445e;border-radius:12px;font-size:16px}
+label{display:block;text-align:left;margin:15px 0 5px;color:#c4b5fd}
+.option{background:#182137;padding:14px;margin:9px 0;border-radius:10px;text-align:left}
+.option input{margin-right:10px}
+button{background:#7c3aed;color:white;border:0;border-radius:12px;padding:16px;width:100%;font-size:17px;font-weight:bold;margin-top:15px}
 #message{margin-top:20px;color:#c4b5fd}
 footer{text-align:center;color:#8791a5;padding:30px}
 </style>
@@ -25,26 +27,71 @@ footer{text-align:center;color:#8791a5;padding:30px}
 <div class="logo">🎬 OMVIDEO</div>
 <div>AI VIDEO</div>
 </header>
+
 <main>
 <h1>Fikrini videoya çevir!</h1>
 <p>Süni intellektlə öz videonu yarat.</p>
-<textarea id="prompt" rows="6" placeholder="Video haqqında fikrini yaz..."></textarea>
+
+<label>Video haqqında</label>
+<textarea id="prompt" rows="5" placeholder="Məsələn: Gözəl müasir evin 3D videosunu yarat..."></textarea>
+
+<label>Video müddəti</label>
 <select id="duration">
-<option value="15">15 dəqiqəlik video</option>
+<option value="1">1 dəqiqə</option>
+<option value="5">5 dəqiqə</option>
+<option value="10">10 dəqiqə</option>
+<option value="15" selected>15 dəqiqə</option>
 </select>
+
+<label>Danışıq dili</label>
+<select id="language">
+<option value="az">Azərbaycan dili</option>
+<option value="tr">Türk dili</option>
+<option value="ru">Rus dili</option>
+<option value="en">İngilis dili</option>
+</select>
+
+<label>Səs seçimləri</label>
+<div class="option">
+<input type="checkbox" id="speech" checked>
+<label style="display:inline">🎙️ Danışıq və səsləndirmə</label>
+</div>
+<div class="option">
+<input type="checkbox" id="music" checked>
+<label style="display:inline">🎵 Fon musiqisi</label>
+</div>
+<div class="option">
+<input type="checkbox" id="effects" checked>
+<label style="display:inline">🌧️ Ətraf səsləri və effektlər</label>
+</div>
+
 <button onclick="createVideo()">✨ Video yarat</button>
 <div id="message"></div>
 </main>
+
 <footer>OMVIDEO © 2026 | AI VIDEO GENERATOR</footer>
+
 <script>
 function createVideo(){
 const prompt=document.getElementById('prompt').value.trim();
 const message=document.getElementById('message');
+
 if(!prompt){
-message.textContent="Zəhmət olmasa, əvvəlcə prompt yaz.";
+message.textContent="Zəhmət olmasa, video haqqında fikir yaz.";
 return;
 }
-message.textContent="Prompt qəbul edildi. Video yaratma sistemi hələ qoşulmayıb.";
+
+const settings={
+prompt:prompt,
+duration:document.getElementById('duration').value,
+language:document.getElementById('language').value,
+speech:document.getElementById('speech').checked,
+music:document.getElementById('music').checked,
+effects:document.getElementById('effects').checked
+};
+
+message.textContent="Seçimlərin qəbul edildi. AI video və audio mühərriklərinin qoşulması gözlənilir.";
+console.log(settings);
 }
 </script>
 </body>
