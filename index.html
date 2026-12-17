@@ -10,23 +10,32 @@
 body{margin:0;background:#0b1020;color:white;font-family:Arial,sans-serif}
 header{padding:22px;display:flex;justify-content:space-between;align-items:center}
 .logo{font-size:27px;font-weight:bold;color:#a78bfa}
-main{max-width:700px;margin:35px auto;padding:20px;text-align:center}
-h1{font-size:32px}
+main{max-width:700px;margin:25px auto;padding:20px;text-align:center}
+h1{font-size:30px}
 p{color:#aab3c5}
 textarea,select,input[type=text]{
-width:100%;padding:15px;margin:10px 0;background:#182137;
+width:100%;padding:14px;margin:9px 0;background:#182137;
 color:white;border:1px solid #39445e;border-radius:12px;font-size:16px
 }
 label{display:block;text-align:left;margin:15px 0 5px;color:#c4b5fd}
-.option{background:#182137;padding:14px;margin:9px 0;border-radius:10px;text-align:left}
+.option,.character{
+background:#182137;padding:14px;margin:10px 0;border-radius:12px;text-align:left
+}
 .option input{margin-right:10px}
-button{background:#7c3aed;color:white;border:0;border-radius:12px;padding:16px;width:100%;font-size:17px;font-weight:bold;margin-top:15px}
+button{
+background:#7c3aed;color:white;border:0;border-radius:12px;
+padding:15px;width:100%;font-size:16px;font-weight:bold;margin-top:12px
+}
 button:disabled{opacity:.5}
-#message{margin-top:20px;color:#c4b5fd;overflow-wrap:anywhere}
+.secondary{background:#334155}
+#message{margin-top:18px;color:#c4b5fd;overflow-wrap:anywhere}
+.small{font-size:13px;color:#9ca3af}
 footer{text-align:center;color:#8791a5;padding:30px}
+.character h3{color:#c4b5fd;margin-top:0}
 </style>
 </head>
 <body>
+
 <header>
 <div class="logo">🎬 OMVIDEO</div>
 <div>AI VIDEO</div>
@@ -37,7 +46,8 @@ footer{text-align:center;color:#8791a5;padding:30px}
 <p>Süni intellektlə öz videonu yarat.</p>
 
 <label>Video haqqında</label>
-<textarea id="prompt" rows="5" placeholder="Məsələn: Gözəl müasir evin 3D videosunu yarat..."></textarea>
+<textarea id="prompt" rows="5"
+placeholder="Məsələn: 2 qadın və 3 kişinin söhbət etdiyi film səhnəsi..."></textarea>
 
 <label>Video müddəti</label>
 <select id="duration">
@@ -48,20 +58,44 @@ footer{text-align:center;color:#8791a5;padding:30px}
 </select>
 
 <label>Danışıq dili</label>
-<select id="language" onchange="loadVoices()">
+<select id="language" onchange="renderCharacters()">
 <option value="az">Azərbaycan dili</option>
 <option value="tr">Türk dili</option>
 <option value="ru">Rus dili</option>
 <option value="en">İngilis dili</option>
 </select>
 
-<label>Səsləndirmə səsi</label>
-<select id="voice"></select>
+<div class="option">
+<strong>🎙️ Səs kataloqu</strong>
+<div id="voiceStatus" class="small">
+Voicefinder səsləri yüklənir...
+</div>
+<button class="secondary" onclick="loadVoiceCatalogue()">
+Səsləri yenilə
+</button>
+</div>
+
+<label>Videodakı personajların sayı</label>
+<select id="characterCount" onchange="renderCharacters()">
+<option value="1">1 personaj</option>
+<option value="2">2 personaj</option>
+<option value="3">3 personaj</option>
+<option value="4">4 personaj</option>
+<option value="5" selected>5 personaj</option>
+</select>
+
+<label>Hər personaj üçün ayrıca səs</label>
+<div id="characters"></div>
 
 <label>Səs yoxlama mətni</label>
-<textarea id="testText" rows="2">Salam! Omvideo süni intellektlə video yaradır.</textarea>
+<textarea id="testText" rows="2">Salam! Mən Omvideo-da danışan personajam.</textarea>
 
-<button id="testButton" onclick="testVoice()">🔊 Səsi sına</button>
+<button id="testButton" onclick="testSelectedVoice()">
+🔊 Seçilmiş səsi sına
+</button>
+
+<audio id="audio" controls
+style="display:none;width:100%;margin-top:15px"></audio>
 
 <label>Səs seçimləri</label>
 <div class="option">
@@ -79,7 +113,6 @@ footer{text-align:center;color:#8791a5;padding:30px}
 
 <button onclick="createVideo()">✨ Video yarat</button>
 <div id="message"></div>
-<audio id="audio" controls style="display:none;width:100%;margin-top:15px"></audio>
 </main>
 
 <footer>OMVIDEO © 2026 | AI VIDEO GENERATOR</footer>
@@ -87,136 +120,272 @@ footer{text-align:center;color:#8791a5;padding:30px}
 <script>
 const API_URL = "https://omvideo-api.orxan1577.workers.dev";
 
-const voices = {
-az: [
-{
-name:"Tural – kişi",
-id:"3d3d916b-990d-4acb-85d9-1e4251cc4e75"
-}
-],
-tr: [
-{
-name:"Liam – kişi",
-id:"TX3LPaxmHKxFdv7VOQHJ"
-}
-],
-en: [
-{
-name:"Bella – qadın",
-id:"hpp4J3VqNfWAUOO0d1Us"
-},
-{
-name:"George – kişi",
-id:"JBFqnCBsd6RMkjVDRZzb"
-},
-{
-name:"Sarah – qadın",
-id:"EXAVITQu4vr4xnSDxMaL"
-}
-],
-ru: []
+let allVoices = [];
+let selectedCharacter = 0;
+
+const languageNames = {
+az: ["az", "azerbaijani"],
+tr: ["tr", "turkish"],
+ru: ["ru", "russian"],
+en: ["en", "english"]
 };
 
-function loadVoices(){
-const language=document.getElementById("language").value;
-const select=document.getElementById("voice");
-select.innerHTML="";
-
-const list=voices[language]||[];
-
-if(list.length===0){
-const option=document.createElement("option");
-option.textContent="Hələ səs əlavə edilməyib";
-option.value="";
-select.appendChild(option);
-return;
+function getVoiceList(data) {
+if (Array.isArray(data)) return data;
+if (Array.isArray(data.voices)) return data.voices;
+if (Array.isArray(data.data)) return data.data;
+if (data.data && Array.isArray(data.data.voices)) {
+return data.data.voices;
+}
+if (data.result && Array.isArray(data.result.voices)) {
+return data.result.voices;
+}
+return [];
 }
 
-list.forEach(voice=>{
-const option=document.createElement("option");
-option.value=voice.id;
-option.textContent=voice.name;
+async function loadVoiceCatalogue() {
+const status = document.getElementById("voiceStatus");
+status.textContent = "Səs siyahısı yüklənir...";
+
+try {
+const response = await fetch(API_URL + "/voices");
+
+if (!response.ok) {
+throw new Error("Səs siyahısı alınmadı: " + response.status);
+}
+
+const data = await response.json();
+allVoices = getVoiceList(data);
+
+if (!allVoices.length) {
+throw new Error("Voicefinder cavabında səs siyahısı tapılmadı.");
+}
+
+status.textContent =
+allVoices.length + " səs tapıldı. Personajlar üçün seçim edə bilərsən.";
+
+renderCharacters();
+
+} catch (error) {
+status.textContent = "Xəta: " + error.message;
+}
+}
+
+function voiceLanguageMatches(voice, language) {
+const accepted = languageNames[language] || [];
+
+const values = [
+voice.language,
+...(voice.languages || []),
+...(voice.verified_languages || []).map(x => x.language)
+].filter(Boolean).map(x => String(x).toLowerCase());
+
+return values.some(value =>
+accepted.some(code =>
+value === code || value.includes(code)
+)
+);
+}
+
+function getGender(voice) {
+return String(voice.gender || "").toLowerCase();
+}
+
+function genderName(voice) {
+const gender = getGender(voice);
+
+if (gender.includes("female")) return "Qadın";
+if (gender.includes("male")) return "Kişi";
+
+return "Digər";
+}
+
+function getLanguageVoices() {
+const language = document.getElementById("language").value;
+
+return allVoices.filter(voice =>
+voice.voice_id && voiceLanguageMatches(voice, language)
+);
+}
+
+function renderCharacters() {
+const container = document.getElementById("characters");
+const count = Number(document.getElementById("characterCount").value);
+const voices = getLanguageVoices();
+
+container.innerHTML = "";
+
+for (let i = 0; i < count; i++) {
+const card = document.createElement("div");
+card.className = "character";
+
+const heading = document.createElement("h3");
+heading.textContent = "Personaj " + (i + 1);
+card.appendChild(heading);
+
+const label = document.createElement("label");
+label.textContent = "Bu personajın səsi";
+card.appendChild(label);
+
+const select = document.createElement("select");
+select.className = "characterVoice";
+select.dataset.index = i;
+
+const empty = document.createElement("option");
+empty.value = "";
+empty.textContent = voices.length
+? "Səs seç"
+: "Bu dildə səs tapılmadı";
+select.appendChild(empty);
+
+voices.forEach(voice => {
+const option = document.createElement("option");
+option.value = voice.voice_id;
+option.textContent =
+(voice.name || "Adsız səs") +
+" — " + genderName(voice);
+
 select.appendChild(option);
 });
+
+select.addEventListener("change", () => {
+selectedCharacter = i;
+});
+
+card.appendChild(select);
+
+const textLabel = document.createElement("label");
+textLabel.textContent = "Bu personajın danışacağı mətn";
+card.appendChild(textLabel);
+
+const script = document.createElement("textarea");
+script.className = "characterText";
+script.rows = 2;
+script.placeholder = "Personajın danışacağı sözləri yaz...";
+card.appendChild(script);
+
+const test = document.createElement("button");
+test.className = "secondary";
+test.textContent = "🔊 Bu personajın səsini yoxla";
+test.onclick = () => testCharacter(i);
+card.appendChild(test);
+
+container.appendChild(card);
+}
 }
 
-async function testVoice(){
-const message=document.getElementById("message");
-const button=document.getElementById("testButton");
-const audio=document.getElementById("audio");
-const voice=document.getElementById("voice").value;
-const text=document.getElementById("testText").value.trim();
-
-if(!voice){
-message.textContent="Bu dil üçün hələ səs yoxdur.";
-return;
-}
-
-if(!text){
-message.textContent="Sınaq üçün mətn yaz.";
-return;
-}
-
-button.disabled=true;
-message.textContent="Voicefinder səsi hazırlayır...";
-
-try{
-const response=await fetch(API_URL+"/tts",{
-method:"POST",
-headers:{"Content-Type":"application/json"},
-body:JSON.stringify({
-text:text,
-voice_id:voice
+async function requestVoice(text, voiceId) {
+const response = await fetch(API_URL + "/tts", {
+method: "POST",
+headers: {"Content-Type": "application/json"},
+body: JSON.stringify({
+text: text,
+voice_id: voiceId
 })
 });
 
-if(!response.ok){
-const error=await response.text();
+if (!response.ok) {
+const error = await response.text();
 throw new Error(error);
 }
 
-const blob=await response.blob();
-const audioUrl=URL.createObjectURL(blob);
+return await response.blob();
+}
 
-audio.src=audioUrl;
-audio.style.display="block";
+async function playVoice(text, voiceId) {
+const blob = await requestVoice(text, voiceId);
+const audio = document.getElementById("audio");
+
+if (audio.dataset.url) {
+URL.revokeObjectURL(audio.dataset.url);
+}
+
+const url = URL.createObjectURL(blob);
+audio.dataset.url = url;
+audio.src = url;
+audio.style.display = "block";
 await audio.play();
-
-message.textContent="Səs hazırdır. Dinlə və yoxla.";
-
-}catch(error){
-message.textContent="Xəta: "+error.message;
-}finally{
-button.disabled=false;
-}
 }
 
-function createVideo(){
-const prompt=document.getElementById("prompt").value.trim();
-const message=document.getElementById("message");
+async function testCharacter(index) {
+const message = document.getElementById("message");
+const selects = document.querySelectorAll(".characterVoice");
+const texts = document.querySelectorAll(".characterText");
 
-if(!prompt){
-message.textContent="Zəhmət olmasa, video haqqında fikir yaz.";
+const voiceId = selects[index]?.value;
+const text = texts[index]?.value.trim() ||
+document.getElementById("testText").value.trim();
+
+if (!voiceId) {
+message.textContent = "Əvvəlcə bu personaj üçün səs seç.";
 return;
 }
 
-const settings={
-prompt:prompt,
-duration:document.getElementById("duration").value,
-language:document.getElementById("language").value,
-voice:document.getElementById("voice").value,
-speech:document.getElementById("speech").checked,
-music:document.getElementById("music").checked,
-effects:document.getElementById("effects").checked
-};
+message.textContent = "Personajın səsi hazırlanır...";
 
-message.textContent=
-"Seçimlərin qəbul edildi. Video yaratma mühərriki hələ qoşulmayıb.";
-
-console.log(settings);
+try {
+await playVoice(text, voiceId);
+message.textContent = "Səs hazırdır. Dinlə və yoxla.";
+} catch (error) {
+message.textContent = "Səs xətası: " + error.message;
+}
 }
 
-loadVoices();
+async function testSelectedVoice() {
+const selects = document.querySelectorAll(".characterVoice");
+
+if (!selects.length) return;
+
+await testCharacter(selectedCharacter);
+}
+
+function createVideo() {
+const prompt = document.getElementById("prompt").value.trim();
+const message = document.getElementById("message");
+
+if (!prompt) {
+message.textContent = "Video haqqında fikir yaz.";
+return;
+}
+
+const selects = document.querySelectorAll(".characterVoice");
+const texts = document.querySelectorAll(".characterText");
+
+const characters = [];
+
+for (let i = 0; i < selects.length; i++) {
+if (!selects[i].value) {
+message.textContent =
+(i + 1) + "-ci personaj üçün səs seçilməyib.";
+return;
+}
+
+characters.push({
+character: i + 1,
+voice_id: selects[i].value,
+text: texts[i].value.trim()
+});
+}
+
+const settings = {
+prompt: prompt,
+duration: document.getElementById("duration").value,
+language: document.getElementById("language").value,
+characters: characters,
+speech: document.getElementById("speech").checked,
+music: document.getElementById("music").checked,
+effects: document.getElementById("effects").checked
+};
+
+console.log(settings);
+
+message.textContent =
+"Personajların səs seçimləri hazırdır. " +
+"Video yaratma və personaj səslərini videoya birləşdirmə mühərriki " +
+"hələ qoşulmayıb.";
+}
+
+loadVoiceCatalogue();
 </script>
 </body>
 </html>
